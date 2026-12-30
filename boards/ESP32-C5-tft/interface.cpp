@@ -1,10 +1,8 @@
-#include "CYD28_TouchscreenR.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
 #include "hal/bright/bright.h"
 #include "hal/device.h"
 #include "hal/inputs/buttons.h"
-#include "hal/inputs/touch.h"
 #include <interface.h>
 
 #ifdef HAS_3_BUTTONS
@@ -17,8 +15,6 @@
 static DeviceButtons buttonsCfg() { return DeviceButtons{UP_BTN, DW_BTN, SEL_BTN}; }
 #endif
 
-CYD28_TouchR touch(CYD28_TouchR_CS, CYD28_TouchR_MISO, CYD28_TouchR_MOSI, CYD28_TouchR_CLK);
-
 void _setup_gpio() {
     bruceConfigPins.i2c_bus = {(gpio_num_t)4, (gpio_num_t)5};
     bruceConfigPins.rfTx = 4;
@@ -30,20 +26,21 @@ void _setup_gpio() {
     bruceConfigPins.gps_bus = {(gpio_num_t)4, (gpio_num_t)5};
     bruceConfigPins.badusb_bus = {(gpio_num_t)4, (gpio_num_t)5};
 
-    bruceConfigPins.outer_bus = {(gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, (gpio_num_t)9};
-    bruceConfigPins.PN532_bus = {(gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, (gpio_num_t)9};
+    // عزل جميع الوحدات الجانبية عن أرجل الشاشة (CS=8, DC=9) لمنع تجمد الشاشة بعد Booting
+    bruceConfigPins.outer_bus = {(gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC};
+    bruceConfigPins.PN532_bus = {(gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC};
     bruceConfigPins.CC1101_bus = {
-        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, (gpio_num_t)9, (gpio_num_t)8, GPIO_NUM_NC
+        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC, GPIO_NUM_NC, GPIO_NUM_NC
     };
     bruceConfigPins.NRF24_bus = {
-        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, (gpio_num_t)9, (gpio_num_t)8
+        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC, GPIO_NUM_NC
     };
     bruceConfigPins.SDCARD_bus = {
         (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC
     };
 #if !defined(LITE_VERSION)
     bruceConfigPins.W5500_bus = {
-        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, (gpio_num_t)9, (gpio_num_t)8, GPIO_NUM_NC
+        (gpio_num_t)10, (gpio_num_t)2, (gpio_num_t)7, GPIO_NUM_NC, GPIO_NUM_NC, GPIO_NUM_NC
     };
 #endif
 
@@ -75,6 +72,7 @@ void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval); }
 void InputHandler(void) {
     static unsigned long tm = 0;
     if (millis() - tm < 200 && !LongPress) return;
+    checkPowerSaveTime();
 #ifdef HAS_3_BUTTONS
     hal_buttons_poll_3(buttonsCfg());
 #endif
